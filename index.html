@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Healthcare Dashboard</title>
+  <style>
+    /* Reset & base */
+    :root{
+      --bg:#f4f7fb; --card:#ffffff; --muted:#6b7280; --accent:#2563eb; --accent-2:#10b981;
+      --glass: rgba(255,255,255,0.7);
+      --radius:12px; --gap:16px;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:var(--bg);color:#0f172a}
+
+    /* Layout */
+    .app{display:grid;grid-template-columns:260px 1fr;gap:20px;padding:24px;min-height:100vh}
+    .sidebar{background:linear-gradient(180deg,var(--card),#fbfdff);border-radius:14px;padding:18px;box-shadow:0 6px 18px rgba(12, 24, 48, 0.06)}
+    .brand{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    .nav{margin-top:8px}
+    .nav button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:8px;border:0;background:transparent;color:var(--muted);margin-bottom:6px;cursor:pointer}
+    .nav button.active{background:rgba(37,99,235,0.09);color:var(--accent);font-weight:600}
+
+    .main{display:flex;flex-direction:column}
+    .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+    .search{display:flex;gap:8px;align-items:center}
+    .search input{padding:10px 12px;border-radius:999px;border:1px solid #e6edf6;background:white;min-width:260px}
+
+    /* Cards */
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(12, 24, 48, 0.04)}
+    .card h3{margin:0;font-size:14px;color:var(--muted)}
+    .big{font-size:22px;font-weight:700;margin-top:8px}
+    .spark{font-size:13px;color:var(--accent-2);margin-top:6px}
+
+    /* Charts and table area */
+    .area{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+    .chart-wrap{background:var(--card);padding:16px;border-radius:12px}
+    canvas{max-width:100%;height:250px}
+
+    /* Table */
+    .table{background:var(--card);padding:12px;border-radius:12px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px 8px;text-align:left;border-bottom:1px solid #eef2f6;font-size:13px}
+    th{color:var(--muted);font-weight:600}
+    tr:hover{background:linear-gradient(90deg, rgba(16,185,129,0.03), transparent)}
+
+    /* Responsive */
+    @media (max-width:980px){.app{grid-template-columns:1fr;}.grid{grid-template-columns:repeat(2,1fr)}.area{grid-template-columns:1fr} .search input{min-width:140px}}
+    @media (max-width:640px){.grid{grid-template-columns:1fr}}
+
+    /* small helpers */
+    .muted{color:var(--muted)}
+    .controls{display:flex;gap:8px;align-items:center}
+    .chip{padding:8px 10px;border-radius:999px;border:1px solid #eef2f6;background:var(--glass);font-weight:600}
+    .kpi-row{display:flex;gap:12px;align-items:center}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <aside class="sidebar" aria-label="Sidebar">
+      <div class="brand">
+        <div class="logo">HC</div>
+        <div>
+          <div style="font-weight:700">HealthCare Insights</div>
+          <div style="font-size:13px;color:var(--muted)">Operational dashboard</div>
+        </div>
+      </div>
+      <div class="nav" role="navigation" aria-label="Main navigation">
+        <button class="active" data-view="overview">Overview</button>
+        <button data-view="patients">Patients</button>
+        <button data-view="appointments">Appointments</button>
+        <button data-view="reports">Reports</button>
+        <button data-view="settings">Settings</button>
+      </div>
+      <div style="margin-top:18px;font-size:13px;color:var(--muted)">
+        <div style="margin-bottom:8px">Quick filters</div>
+        <div class="chip" id="filter-ward">Ward: All</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="search">
+          <input id="search" placeholder="Search patients, doctors, IDs..." />
+          <div class="controls">
+            <div class="chip" id="date-range">Last 30 days</div>
+            <div class="chip" id="export">Export CSV</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <div style="text-align:right;margin-right:8px">
+            <div style="font-size:13px;color:var(--muted)">Welcome back</div>
+            <div style="font-weight:700">Admin</div>
+          </div>
+          <div style="width:44px;height:44px;border-radius:999px;background:linear-gradient(90deg,#f97316,#ef4444);display:flex;align-items:center;justify-content:center;color:white">A</div>
+        </div>
+      </div>
+
+      <section class="grid" aria-label="Key metrics">
+        <div class="card">
+          <h3>Active Patients</h3>
+          <div class="big" id="kpi-patients">1,240</div>
+          <div class="spark">+4.2% vs last month</div>
+        </div>
+        <div class="card">
+          <h3>Appointments Today</h3>
+          <div class="big" id="kpi-appts">187</div>
+          <div class="spark">-1.1% vs last week</div>
+        </div>
+        <div class="card">
+          <h3>Avg. Wait Time</h3>
+          <div class="big" id="kpi-wait">18 min</div>
+          <div class="spark">Improving</div>
+        </div>
+      </section>
+
+      <section class="area">
+        <div>
+          <div class="chart-wrap card" style="margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <div>
+                <div style="font-weight:700">Visits — Last 30 days</div>
+                <div class="muted" style="font-size:13px">By day and type</div>
+              </div>
+              <div class="chip" id="toggle-type">Toggle Inpatient</div>
+            </div>
+            <canvas id="visitsChart" aria-label="Visits chart"></canvas>
+          </div>
+
+          <div class="card table">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <div style="font-weight:700">Recent Patients</div>
+              <div class="muted" style="font-size:13px">Showing top 7</div>
+            </div>
+            <table aria-label="Recent patients table">
+              <thead>
+                <tr><th>Patient</th><th>ID</th><th>Ward</th><th>Last Visit</th></tr>
+              </thead>
+              <tbody id="patients-tbody">
+                <!-- filled by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="card chart-wrap" style="margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <div>
+                <div style="font-weight:700">Bed Occupancy</div>
+                <div class="muted" style="font-size:13px">By department</div>
+              </div>
+              <div class="muted" style="font-size:12px">Updated just now</div>
+            </div>
+            <canvas id="occupancyChart" style="height:260px"></canvas>
+          </div>
+
+          <div class="card" style="padding:12px">
+            <div style="font-weight:700;margin-bottom:8px">Top Alerts</div>
+            <ul id="alerts" style="margin:0;padding-left:18px;color:var(--muted)">
+              <!-- JS fills -->
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <footer style="margin-top:18px;text-align:center;color:var(--muted);font-size:13px">
+        © <span id="year"></span> HealthCare Insights • Demo data
+      </footer>
+    </main>
+  </div>
+
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    // Sample/demo data (replace with API calls)
+    const demo = {
+      patients: [
+        {name:'Rita Sharma', id:'P-1001', ward:'General', last:'2025-09-20'},
+        {name:'Arjun Patel', id:'P-1002', ward:'Cardiology', last:'2025-09-20'},
+        {name:'Meera Nair', id:'P-1003', ward:'Maternity', last:'2025-09-19'},
+        {name:'Karan Singh', id:'P-1004', ward:'Emergency', last:'2025-09-18'},
+        {name:'Sunita Rao', id:'P-1005', ward:'General', last:'2025-09-17'},
+        {name:'Vikram Das', id:'P-1006', ward:'ICU', last:'2025-09-16'},
+        {name:'Lina Gomes', id:'P-1007', ward:'Orthopedics', last:'2025-09-15'}
+      ],
+      visits:{
+        labels: Array.from({length:30}, (_,i)=>{
+          const d = new Date(); d.setDate(d.getDate()-29+i); return d.toISOString().slice(5,10);
+        }),
+        inpatient: Array.from({length:30}, ()=>Math.floor(30 + Math.random()*120)),
+        outpatient: Array.from({length:30}, ()=>Math.floor(80 + Math.random()*200))
+      },
+      occupancy: {labels:['Cardiology','General','Maternity','ICU','Ortho'], values:[0.78,0.62,0.83,0.91,0.57]}
+    }
+
+    // Fill KPI cards
+    document.getElementById('kpi-patients').textContent = demo.patients.length*177; // fake
+    document.getElementById('kpi-appts').textContent = 187;
+    document.getElementById('kpi-wait').textContent = '18 min';
+
+    // Fill recent patients table
+    const tbody = document.getElementById('patients-tbody');
+    demo.patients.forEach(p=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${p.name}</td><td>${p.id}</td><td>${p.ward}</td><td>${p.last}</td>`;
+      tbody.appendChild(tr);
+    })
+
+    // Fill alerts
+    const alertsEl = document.getElementById('alerts');
+    ['High bed occupancy in ICU','3 missed appointments today','Stock low: Insulin vials'].forEach(a=>{
+      const li = document.createElement('li'); li.textContent = a; alertsEl.appendChild(li);
+    })
+
+    // Visits chart (line stacked)
+    const visitsCtx = document.getElementById('visitsChart').getContext('2d');
+    const visitsChart = new Chart(visitsCtx, {
+      type:'line',
+      data: {
+        labels: demo.visits.labels,
+        datasets:[
+          {label:'Outpatient', data: demo.visits.outpatient, fill:true, tension:0.3},
+          {label:'Inpatient', data: demo.visits.inpatient, fill:true, tension:0.3}
+        ]
+      },
+      options:{
+        responsive:true, maintainAspectRatio:false,
+        interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:true}},
+        scales:{y:{beginAtZero:true}}
+      }
+    });
+
+    // Occupancy chart (horizontal bar)
+    const occCtx = document.getElementById('occupancyChart').getContext('2d');
+    const occupancyChart = new Chart(occCtx, {
+      type:'bar',
+      data:{labels: demo.occupancy.labels, datasets:[{label:'Occupancy', data: demo.occupancy.values.map(v=>Math.round(v*100))}]},
+      options:{indexAxis:'y',scales:{x:{max:100,ticks:{callback:v=>v+'%'}}},plugins:{legend:{display:false}}}
+    });
+
+    // Small interactive pieces
+    document.getElementById('export').addEventListener('click', ()=>{
+      // export patients as CSV
+      const rows = [['name','id','ward','last'], ...demo.patients.map(p=>[p.name,p.id,p.ward,p.last])];
+      const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv],{type:'text/csv'}); const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'patients.csv'; a.click(); URL.revokeObjectURL(url);
+    })
+
+    // Simple search (filters table)
+    document.getElementById('search').addEventListener('input', (e)=>{
+      const q = e.target.value.toLowerCase();
+      tbody.querySelectorAll('tr').forEach(tr=>{
+        tr.style.display = tr.textContent.toLowerCase().includes(q)?'':'none';
+      })
+    })
+
+    // Toggle inpatient dataset
+    let showInpatient = true;
+    document.getElementById('toggle-type').addEventListener('click', ()=>{
+      showInpatient = !showInpatient;
+      visitsChart.data.datasets[1].hidden = !showInpatient;
+      visitsChart.update();
+      document.getElementById('toggle-type').textContent = showInpatient? 'Toggle Inpatient' : 'Show Inpatient';
+    })
+
+    // Navigation buttons (demo view switching)
+    document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      // simple feedback: update KPIs based on selection (demo)
+      const view = btn.dataset.view;
+      if(view==='patients'){
+        document.getElementById('kpi-patients').textContent = 540;
+        document.getElementById('kpi-appts').textContent = 120;
+      } else if(view==='appointments'){
+        document.getElementById('kpi-patients').textContent = 1240;
+        document.getElementById('kpi-appts').textContent = 32;
+      } else {
+        document.getElementById('kpi-patients').textContent = demo.patients.length*177;
+        document.getElementById('kpi-appts').textContent = 187;
+      }
+    }))
+
+    // set year
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Placeholders for real integration: demonstrate how to replace demo data with fetch
+    /*
+    // Example: fetch('/api/dashboard')
+    //   .then(r=>r.json()).then(data=>{ populate KPIs, charts, tables from data });
+    */
+  </script>
+</body>
+</html>
